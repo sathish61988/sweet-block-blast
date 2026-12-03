@@ -429,6 +429,7 @@
     stageTimeLeft: 65,
     stageCleared: false,
     stageTimerRunning: false,
+    hasMadeFirstMove: false,
     isGamePaused: false,
     gameOver: false,
     board: createEmptyBoard(),
@@ -1881,6 +1882,7 @@
 
     state.mode = mode;
     state.started = true;
+    state.hasMadeFirstMove = false;
     state.isGamePaused = false;
     state.gameOver = false;
     dom.boardCanvas?.classList.remove('is-board-blurred');
@@ -2443,6 +2445,7 @@
     const slotIndex = Math.max(0, Math.min(2, Math.floor((relX / tRect.width) * 3)));
     const piece = state.tray[slotIndex];
     if (!piece) return;
+    if (!state.hasMadeFirstMove) state.hasMadeFirstMove = true;
 
     e.preventDefault();
     const isTouch = e.pointerType !== 'mouse';
@@ -2721,6 +2724,7 @@
     if (
       state.mode === 'stages' &&
       state.started &&
+      state.hasMadeFirstMove &&
       state.stageTimerRunning &&
       !state.isGamePaused &&
       !state.gameOver &&
