@@ -60,6 +60,13 @@
           <span class="ad-pill">AD</span>
         </button>
 
+        <button id="btnPauseGame" class="top-btn top-btn-pause hidden" type="button" title="Pause Game" aria-label="Pause Game">
+          <svg class="sound-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="6" y="5" width="4.2" height="14" rx="1.4" fill="currentColor"/>
+            <rect x="13.8" y="5" width="4.2" height="14" rx="1.4" fill="currentColor"/>
+          </svg>
+        </button>
+
         <button id="btnMute" class="top-btn top-btn-mute" type="button" aria-pressed="false" title="Toggle Music & SFX" aria-label="Toggle Sound">
           <svg id="iconSoundOn" class="sound-svg" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 9.5v5h3.8l4.7 4V5.5l-4.7 4H4Z" fill="currentColor"/>
@@ -216,6 +223,28 @@
           </button>
           <button id="btnStageClearHome" class="arcade-btn arcade-btn-secondary" type="button">
             <span>Home</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAUSE MODAL -->
+    <div id="pauseModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+      <div class="modal-card gameover-card">
+        <div class="gameover-eyebrow">SUGAR BREAK</div>
+        <h2 id="pauseTitle" class="gameover-title">GAME PAUSED</h2>
+        <div class="modal-actions">
+          <button id="btnPauseResume" class="arcade-btn arcade-btn-play" type="button">
+            <span>▶️ Resume</span>
+          </button>
+          <button id="btnPauseRestart" class="arcade-btn arcade-btn-secondary" type="button">
+            <span>🔄 Restart</span>
+          </button>
+          <button id="btnPauseSound" class="arcade-btn arcade-btn-secondary" type="button">
+            <span id="pauseSoundLabel">🔊 Sound: ON</span>
+          </button>
+          <button id="btnPauseLobby" class="arcade-btn arcade-btn-telegram" type="button">
+            <span>🏠 Back to Lobby</span>
           </button>
         </div>
       </div>

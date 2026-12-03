@@ -90,6 +90,13 @@
     ],
     btnSmashAd: document.getElementById('btnSmashAd'),
     btnMute: document.getElementById('btnMute'),
+    btnPauseGame: document.getElementById('btnPauseGame'),
+    pauseModal: document.getElementById('pauseModal'),
+    btnPauseResume: document.getElementById('btnPauseResume'),
+    btnPauseRestart: document.getElementById('btnPauseRestart'),
+    btnPauseSound: document.getElementById('btnPauseSound'),
+    pauseSoundLabel: document.getElementById('pauseSoundLabel'),
+    btnPauseLobby: document.getElementById('btnPauseLobby'),
     iconSoundOn: document.getElementById('iconSoundOn'),
     iconSoundOff: document.getElementById('iconSoundOff'),
     smashBanner: document.getElementById('smashBanner'),
@@ -422,6 +429,7 @@
     stageTimeLeft: 65,
     stageCleared: false,
     stageTimerRunning: false,
+    isGamePaused: false,
     gameOver: false,
     board: createEmptyBoard(),
     tray: [null, null, null],
@@ -1873,7 +1881,12 @@
 
     state.mode = mode;
     state.started = true;
+    state.isGamePaused = false;
     state.gameOver = false;
+    dom.boardCanvas?.classList.remove('is-board-blurred');
+    dom.trayCanvas?.classList.remove('is-board-blurred');
+    dom.pauseModal?.classList.add('hidden');
+    dom.btnPauseGame?.classList.remove('hidden');
     state.stageCleared = false;
     state.board = createEmptyBoard();
     state.score = 0;
@@ -2418,7 +2431,7 @@
   }
 
   function onTrayPointerDown(e) {
-    if (!state.started || state.gameOver || state.adBusy) return;
+    if (!state.started || state.isGamePaused || state.gameOver || state.adBusy) return;
     if (!dom.startModal.classList.contains('hidden') || !dom.gameOverModal.classList.contains('hidden')) return;
     if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
 
@@ -2550,6 +2563,73 @@
 
     dom.btnChallenge.addEventListener('click', challengeFriendsOnTelegram);
 
+    function syncPauseSoundLabel() {
+      if (dom.pauseSoundLabel) {
+        dom.pauseSoundLabel.textContent = sound.muted ? '🔇 Sound: OFF' : '🔊 Sound: ON';
+      }
+    }
+
+    function pauseSweetGame() {
+      if (!state.started || state.isGamePaused || state.gameOver || state.stageCleared || state.adBusy) return;
+      if (!dom.startModal.classList.contains('hidden')) return;
+      state.isGamePaused = true;
+      state.drag = null;
+      dom.boardCanvas?.classList.add('is-board-blurred');
+      dom.trayCanvas?.classList.add('is-board-blurred');
+      syncPauseSoundLabel();
+      dom.pauseModal?.classList.remove('hidden');
+    }
+
+    function resumeSweetGame() {
+      if (!state.isGamePaused) return;
+      state.isGamePaused = false;
+      dom.boardCanvas?.classList.remove('is-board-blurred');
+      dom.trayCanvas?.classList.remove('is-board-blurred');
+      dom.pauseModal?.classList.add('hidden');
+    }
+
+    dom.btnPauseGame?.addEventListener('click', () => {
+      sound.playClick();
+      pauseSweetGame();
+    });
+
+    dom.btnPauseResume?.addEventListener('click', () => {
+      sound.playClick();
+      resumeSweetGame();
+    });
+
+    dom.btnPauseRestart?.addEventListener('click', () => {
+      sound.playClick();
+      resumeSweetGame();
+      startNewGame(state.mode, state.stage);
+    });
+
+    dom.btnPauseSound?.addEventListener('click', () => {
+      sound.setMuted(!sound.muted);
+      syncMuteUI();
+      syncPauseSoundLabel();
+      if (!sound.muted) sound.playClick();
+    });
+
+    dom.btnPauseLobby?.addEventListener('click', () => {
+      sound.playClick();
+      const lobbyUrl = 'https://tapzone-arcade-lobby.vercel.app';
+      if (window.Telegram?.WebApp?.openLink) {
+        try {
+          window.Telegram.WebApp.openLink(lobbyUrl);
+          return;
+        } catch (_) {}
+      }
+      window.location.href = lobbyUrl;
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && state.started) {
+        if (state.isGamePaused) resumeSweetGame();
+        else pauseSweetGame();
+      }
+    });
+
     dom.btnMute.addEventListener('click', () => {
       sound.setMuted(!sound.muted);
       syncMuteUI();
@@ -2617,6 +2697,7 @@
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         state.drag = null;
+        pauseSweetGame();
       }
     });
   }
@@ -2641,6 +2722,7 @@
       state.mode === 'stages' &&
       state.started &&
       state.stageTimerRunning &&
+      !state.isGamePaused &&
       !state.gameOver &&
       !state.stageCleared &&
       !state.adBusy &&
