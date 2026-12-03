@@ -76,6 +76,11 @@
 
     <!-- CENTER 8x8 BOARD -->
     <main class="board-stage" aria-label="8x8 Puzzle Board">
+      <div id="stageHudBar" class="stage-hud-bar hidden" aria-live="polite">
+        <span id="stageNumLabel" class="stage-pill stage-pill-num">STAGE 1</span>
+        <span id="stageTargetLabel" class="stage-pill stage-pill-target">🎯 0 / 400</span>
+        <span id="stageTimerLabel" class="stage-pill stage-pill-timer">⏱️ 01:05</span>
+      </div>
       <div id="smashBanner" class="smash-banner hidden" role="status" aria-live="polite">
         <span class="smash-banner-text">Tap any tile to Smash 3×3!</span>
         <button id="btnCancelSmash" class="smash-cancel-btn" type="button">Cancel</button>
@@ -134,7 +139,11 @@
             <svg class="btn-icon-svg" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M7.5 5.4c0-.9 1-1.5 1.8-1l10.2 6.6c.7.5.7 1.5 0 2L9.3 19.6c-.8.5-1.8-.1-1.8-1V5.4Z" fill="currentColor"/>
             </svg>
-            <span>PLAY</span>
+            <span>PLAY CLASSIC</span>
+          </button>
+
+          <button id="btnPlayStages" class="arcade-btn arcade-btn-stage" type="button">
+            <span>🏆 STAGE MODE • <span id="startStageNum">STAGE 1</span></span>
           </button>
 
           <button id="btnChallenge" class="arcade-btn arcade-btn-telegram" type="button">
@@ -181,6 +190,32 @@
               <path d="M4.5 7.5v4.8h4.8" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
             <span>Play Again</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- STAGE CLEAR MODAL -->
+    <div id="stageClearModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="stageClearTitle">
+      <div class="modal-card gameover-card">
+        <div class="gameover-eyebrow">STAGE COMPLETE!</div>
+        <h2 id="stageClearTitle" class="gameover-title">STAGE 1 CLEARED!</h2>
+        <div class="gameover-stats">
+          <div class="stat-tile">
+            <span class="stat-label">SCORE</span>
+            <strong id="stageClearScore" class="stat-value">0</strong>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-label">TARGET</span>
+            <strong id="stageClearTarget" class="stat-value">400</strong>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="btnNextStage" class="arcade-btn arcade-btn-play" type="button">
+            <span>NEXT STAGE →</span>
+          </button>
+          <button id="btnStageClearHome" class="arcade-btn arcade-btn-secondary" type="button">
+            <span>Home</span>
           </button>
         </div>
       </div>

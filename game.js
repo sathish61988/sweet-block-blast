@@ -109,6 +109,18 @@
     startBestScore: document.getElementById('startBestScore'),
     heroDessertCanvas: document.getElementById('heroDessertCanvas'),
     btnPlay: document.getElementById('btnPlay'),
+    btnPlayStages: document.getElementById('btnPlayStages'),
+    startStageNum: document.getElementById('startStageNum'),
+    stageHudBar: document.getElementById('stageHudBar'),
+    stageNumLabel: document.getElementById('stageNumLabel'),
+    stageTargetLabel: document.getElementById('stageTargetLabel'),
+    stageTimerLabel: document.getElementById('stageTimerLabel'),
+    stageClearModal: document.getElementById('stageClearModal'),
+    stageClearTitle: document.getElementById('stageClearTitle'),
+    stageClearScore: document.getElementById('stageClearScore'),
+    stageClearTarget: document.getElementById('stageClearTarget'),
+    btnNextStage: document.getElementById('btnNextStage'),
+    btnStageClearHome: document.getElementById('btnStageClearHome'),
     btnChallenge: document.getElementById('btnChallenge'),
     gameOverModal: document.getElementById('gameOverModal'),
     finalScore: document.getElementById('finalScore'),
@@ -387,8 +399,29 @@
   const sound = new SweetAudio();
 
   // Game State
+  const STAGE_STORAGE_KEY = 'sweetBlockBlast_stage_v1';
+  function loadSavedStage() {
+    try {
+      return Math.max(1, parseInt(localStorage.getItem(STAGE_STORAGE_KEY) || '1', 10) || 1);
+    } catch {
+      return 1;
+    }
+  }
+  function saveStage(stageNum) {
+    try {
+      localStorage.setItem(STAGE_STORAGE_KEY, String(stageNum));
+    } catch {}
+  }
+
   const state = {
     started: false,
+    mode: 'classic', // 'classic' | 'stages'
+    stage: loadSavedStage(),
+    stageTarget: 400,
+    stageTimeLimit: 65,
+    stageTimeLeft: 65,
+    stageCleared: false,
+    stageTimerRunning: false,
     gameOver: false,
     board: createEmptyBoard(),
     tray: [null, null, null],
@@ -1365,6 +1398,11 @@
       dealTrayPieces();
     }
 
+    if (state.mode === 'stages' && !state.stageCleared && state.score >= state.stageTarget) {
+      triggerStageClear();
+      return true;
+    }
+
     if (!hasAnyValidMove()) {
       triggerGameOver();
     }
@@ -1761,14 +1799,82 @@
   // =========================================================
   // GAME FLOW & TELEGRAM CHALLENGE
   // =========================================================
-  function startNewGame() {
+  function getStageConfig(stageNum) {
+    const s = Math.max(1, stageNum);
+    return {
+      stage: s,
+      target: 400 + (s - 1) * 280,
+      timeLimit: Math.min(180, 65 + (s - 1) * 10),
+      obstacles: Math.min(14, 3 + s * 2)
+    };
+  }
+
+  function seedStageObstacles(count) {
+    const coords = [];
+    for (let r = 0; r < GRID_SIZE; r++) {
+      for (let c = 0; c < GRID_SIZE; c++) {
+        coords.push([r, c]);
+      }
+    }
+    for (let i = coords.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [coords[i], coords[j]] = [coords[j], coords[i]];
+    }
+    const themes = DESSERT_THEMES.map((t) => t.id || t);
+    for (let k = 0; k < count && k < coords.length; k++) {
+      const [r, c] = coords[k];
+      const theme = themes[k % themes.length];
+      state.board[r][c] = { theme, bomb: false };
+    }
+  }
+
+  function syncStageHud() {
+    const isStages = state.mode === 'stages';
+    dom.stageHudBar?.classList.toggle('hidden', !isStages);
+    if (dom.startStageNum) dom.startStageNum.textContent = `STAGE ${state.stage}`;
+    if (!isStages) return;
+
+    if (dom.stageNumLabel) dom.stageNumLabel.textContent = `STAGE ${state.stage}`;
+    if (dom.stageTargetLabel) dom.stageTargetLabel.textContent = `🎯 ${state.score} / ${state.stageTarget}`;
+    if (dom.stageTimerLabel) {
+      const sec = Math.max(0, Math.ceil(state.stageTimeLeft));
+      const m = Math.floor(sec / 60);
+      const rem = sec % 60;
+      dom.stageTimerLabel.textContent = `⏱️ ${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+      dom.stageTimerLabel.classList.toggle('is-urgent', sec <= 10 && !state.stageCleared && !state.gameOver);
+    }
+  }
+
+  function triggerStageClear() {
+    if (state.stageCleared || state.mode !== 'stages') return;
+    state.stageCleared = true;
+    state.stageTimerRunning = false;
+    state.drag = null;
+    const nextStage = state.stage + 1;
+    saveStage(nextStage);
+
+    window.setTimeout(() => {
+      if (!state.stageCleared) return;
+      sound.playWin ? sound.playWin() : sound.playClear(3, 3);
+      haptic('notify', 'success');
+      if (dom.stageClearTitle) dom.stageClearTitle.textContent = `STAGE ${state.stage} CLEARED!`;
+      if (dom.stageClearScore) dom.stageClearScore.textContent = String(state.score);
+      if (dom.stageClearTarget) dom.stageClearTarget.textContent = String(state.stageTarget);
+      dom.stageClearModal?.classList.remove('hidden');
+      syncStageHud();
+    }, 360);
+  }
+
+  function startNewGame(mode = 'classic', stageNum = state.stage) {
     clearTimeout(state.comboTimeoutId);
     dom.comboOverlay.classList.remove('is-visible');
     dom.comboOverlay.setAttribute('aria-hidden', 'true');
     dom.smashBanner.classList.add('hidden');
 
+    state.mode = mode;
     state.started = true;
     state.gameOver = false;
+    state.stageCleared = false;
     state.board = createEmptyBoard();
     state.score = 0;
     state.displayScore = 0;
@@ -1783,13 +1889,27 @@
     state.lineFlashes = [];
     state.popCells = [];
 
+    if (mode === 'stages') {
+      const cfg = getStageConfig(stageNum);
+      state.stage = cfg.stage;
+      state.stageTarget = cfg.target;
+      state.stageTimeLimit = cfg.timeLimit;
+      state.stageTimeLeft = cfg.timeLimit;
+      state.stageTimerRunning = true;
+      seedStageObstacles(cfg.obstacles);
+    } else {
+      state.stageTimerRunning = false;
+    }
+
     dealTrayPieces();
     syncFeverUI();
+    syncStageHud();
     updateMilestonesUI(false);
     updateScoreDisplays();
 
     dom.startModal.classList.add('hidden');
     dom.gameOverModal.classList.add('hidden');
+    dom.stageClearModal?.classList.add('hidden');
 
     sound.unlock();
     if (!sound.muted) {
@@ -1797,9 +1917,10 @@
     }
   }
 
-  function triggerGameOver() {
+  function triggerGameOver(reason = 'moves') {
     if (state.gameOver) return;
     state.gameOver = true;
+    state.stageTimerRunning = false;
     state.drag = null;
     const isNewBest = state.score > 0 && state.score >= state.bestScore;
 
@@ -1809,6 +1930,10 @@
       sound.playGameOver();
       haptic('notify', 'warning');
 
+      const titleEl = document.getElementById('gameOverTitle');
+      if (titleEl) {
+        titleEl.textContent = reason === 'time' ? "TIME'S UP!" : 'NO MOVES LEFT';
+      }
       dom.finalScore.textContent = String(state.score);
       dom.finalBestScore.textContent = String(state.bestScore);
       dom.newBestBadge.classList.toggle('hidden', !isNewBest);
@@ -2370,7 +2495,27 @@
     dom.btnPlay.addEventListener('click', () => {
       sound.playClick();
       haptic('impact', 'light');
-      startNewGame();
+      startNewGame('classic');
+    });
+
+    dom.btnPlayStages?.addEventListener('click', () => {
+      sound.playClick();
+      haptic('impact', 'light');
+      startNewGame('stages', state.stage);
+    });
+
+    dom.btnNextStage?.addEventListener('click', () => {
+      sound.playClick();
+      haptic('impact', 'light');
+      startNewGame('stages', state.stage + 1);
+    });
+
+    dom.btnStageClearHome?.addEventListener('click', () => {
+      sound.playClick();
+      state.stageTimerRunning = false;
+      dom.stageClearModal?.classList.add('hidden');
+      syncStageHud();
+      dom.startModal.classList.remove('hidden');
     });
 
     dom.btnChallenge.addEventListener('click', challengeFriendsOnTelegram);
@@ -2417,7 +2562,7 @@
     dom.btnPlayAgain.addEventListener('click', () => {
       sound.playClick();
       haptic('impact', 'light');
-      startNewGame();
+      startNewGame(state.mode, state.stage);
     });
 
     dom.btnAdClaim.addEventListener('click', () => {
@@ -2459,6 +2604,29 @@
       const diff = state.score - state.displayScore;
       state.displayScore = diff < 1 ? state.score : state.displayScore + Math.max(1, diff * Math.min(1, dt * 14));
       dom.currentScore.textContent = String(Math.round(state.displayScore));
+      if (state.mode === 'stages') syncStageHud();
+    }
+
+    if (
+      state.mode === 'stages' &&
+      state.started &&
+      state.stageTimerRunning &&
+      !state.gameOver &&
+      !state.stageCleared &&
+      !state.adBusy &&
+      dom.startModal.classList.contains('hidden') &&
+      dom.gameOverModal.classList.contains('hidden') &&
+      (!dom.stageClearModal || dom.stageClearModal.classList.contains('hidden')) &&
+      dom.adModal.classList.contains('hidden')
+    ) {
+      const prevSec = Math.ceil(state.stageTimeLeft);
+      state.stageTimeLeft = Math.max(0, state.stageTimeLeft - dt);
+      if (Math.ceil(state.stageTimeLeft) !== prevSec) {
+        syncStageHud();
+      }
+      if (state.stageTimeLeft <= 0) {
+        triggerGameOver('time');
+      }
     }
 
     if (!dom.startModal.classList.contains('hidden')) {
@@ -2482,6 +2650,7 @@
     syncMuteUI();
     dealTrayPieces();
     syncFeverUI();
+    syncStageHud();
     updateMilestonesUI(false);
     updateScoreDisplays();
     bindEvents();
