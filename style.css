@@ -52,7 +52,7 @@ body {
 .app-shell {
   position: relative;
   width: 100%;
-  max-width: 440px;
+  max-width: min(98vw, 500px);
   height: 100vh;
   height: 100dvh;
   margin: 0 auto;
