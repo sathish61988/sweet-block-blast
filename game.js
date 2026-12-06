@@ -1701,96 +1701,73 @@
     return cleared;
   }
 
+  const ADSGRAM_BLOCK_ID = '63871';
+
+  function getAdsgramBlockId() {
+    try {
+      const qBlock = new URLSearchParams(window.location.search).get('blockId');
+      if (qBlock && qBlock.trim()) return String(qBlock.trim());
+    } catch (_) {}
+    return String(ADSGRAM_BLOCK_ID);
+  }
+
+  function showRewardedAd(onReward, onError) {
+    const initData = window.Telegram?.WebApp?.initData;
+    if (!initData || typeof initData !== 'string' || !initData.trim()) {
+      showToast('Ads are only available inside Telegram.');
+      if (typeof onError === 'function') onError(new Error('missing_init_data'));
+      return Promise.resolve(false);
+    }
+    if (!window.Adsgram || typeof window.Adsgram.init !== 'function') {
+      showToast('Ads are currently unavailable. Try again in a moment.');
+      if (typeof onError === 'function') onError(new Error('adsgram_unavailable'));
+      return Promise.resolve(false);
+    }
+    try {
+      const controller = window.Adsgram.init({ blockId: getAdsgramBlockId() });
+      if (!controller || typeof controller.show !== 'function') {
+        throw new Error('adsgram_controller_invalid');
+      }
+      return Promise.resolve(controller.show())
+        .then((result) => {
+          if (result && result.done === false) {
+            if (typeof onError === 'function') onError(new Error('ad_skipped'));
+            return false;
+          }
+          if (typeof onReward === 'function') onReward(result);
+          return true;
+        })
+        .catch((err) => {
+          console.error(err);
+          const msg = err?.description
+            ? `⏳ ${err.description}`
+            : 'Ads are currently unavailable. Try again in a moment.';
+          showToast(msg);
+          if (typeof onError === 'function') onError(err);
+          return false;
+        });
+    } catch (err) {
+      console.error(err);
+      showToast('Ads are currently unavailable. Try again in a moment.');
+      if (typeof onError === 'function') onError(err);
+      return Promise.resolve(false);
+    }
+  }
+
   function triggerRewardedAd(description, onReward) {
     if (state.adBusy) return;
     state.adBusy = true;
-    let settled = false;
-    let usingFallback = false;
 
-    const finishSuccess = () => {
-      if (settled) return;
-      settled = true;
-      state.adBusy = false;
-      clearInterval(state.adIntervalId);
-      dom.adModal.classList.add('hidden');
-      onReward();
-    };
-
-    const openLocalFallback = () => {
-      if (settled || usingFallback) return;
-      usingFallback = true;
-      state.adOnReward = finishSuccess;
-      dom.adRewardDesc.textContent = description;
-      dom.adProgressFill.style.width = '0%';
-      dom.adCountdown.textContent = '3s';
-      dom.btnAdClaim.disabled = true;
-      dom.btnAdClaim.textContent = 'WATCHING AD...';
-      dom.adModal.classList.remove('hidden');
-
-      clearInterval(state.adIntervalId);
-      const durationMs = 2200;
-      const startTs = performance.now();
-
-      state.adIntervalId = window.setInterval(() => {
-        const elapsed = performance.now() - startTs;
-        const pct = Math.min(100, (elapsed / durationMs) * 100);
-        dom.adProgressFill.style.width = `${pct}%`;
-        const remSec = Math.max(0, Math.ceil((durationMs - elapsed) / 1000));
-        dom.adCountdown.textContent = remSec > 0 ? `${remSec}s` : 'READY';
-
-        if (elapsed >= durationMs) {
-          clearInterval(state.adIntervalId);
-          dom.btnAdClaim.disabled = false;
-          dom.btnAdClaim.textContent = 'CLAIM REWARD ✓';
-        }
-      }, 50);
-    };
-
-    const isLocal = location.protocol === 'file:' ||
-      location.hostname === 'localhost' ||
-      location.hostname === '127.0.0.1';
-
-    const adController = window.Adsgram ? window.Adsgram.init({ blockId: "63871" }) : null;
-    if (adController) {
-      const timeoutMs = isLocal ? 750 : 25000;
-      const guardTimer = window.setTimeout(() => {
-        if (settled || usingFallback) return;
-        if (isLocal) {
-          openLocalFallback();
-        } else {
-          settled = true;
-          state.adBusy = false;
-          showToast('Ad timed out. Please try again!');
-        }
-      }, timeoutMs);
-
-      const handleSdkFail = () => {
-        clearTimeout(guardTimer);
-        if (settled || usingFallback) return;
-        if (isLocal) {
-          openLocalFallback();
-        } else {
-          settled = true;
-          state.adBusy = false;
-          showToast('Ad unavailable right now. Try again!');
-        }
-      };
-
-      try {
-        adController.show()
-          .then(() => {
-            if (usingFallback) return;
-            clearTimeout(guardTimer);
-            finishSuccess();
-          })
-          .catch(handleSdkFail);
-      } catch (_) {
-        handleSdkFail();
+    showRewardedAd(
+      () => {
+        state.adBusy = false;
+        dom.adModal?.classList.add('hidden');
+        onReward();
+      },
+      () => {
+        state.adBusy = false;
       }
-      return;
-    }
-
-    openLocalFallback();
+    );
   }
 
   // =========================================================
@@ -2523,19 +2500,22 @@
         onComplete();
       };
 
+      const initData = window.Telegram?.WebApp?.initData;
+      if (!initData || typeof initData !== 'string' || !initData.trim() || !window.Adsgram || typeof window.Adsgram.init !== 'function') {
+        finishOnce();
+        return;
+      }
+
       fallbackTimer = window.setTimeout(finishOnce, 5000);
-      const adController = window.Adsgram ? window.Adsgram.init({ blockId: "63871" }) : null;
-      if (adController) {
-        try {
+      try {
+        const adController = window.Adsgram.init({ blockId: getAdsgramBlockId() });
+        if (adController && typeof adController.show === 'function') {
           adController.show()
             .then(finishOnce)
             .catch(finishOnce);
           return;
-        } catch (_) {
-          finishOnce();
-          return;
         }
-      }
+      } catch (_) {}
       finishOnce();
     }
 
