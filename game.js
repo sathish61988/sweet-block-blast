@@ -1750,7 +1750,8 @@
       location.hostname === 'localhost' ||
       location.hostname === '127.0.0.1';
 
-    if (typeof window.show_12401858 === 'function') {
+    const adController = window.Adsgram ? window.Adsgram.init({ blockId: "63871" }) : null;
+    if (adController) {
       const timeoutMs = isLocal ? 750 : 25000;
       const guardTimer = window.setTimeout(() => {
         if (settled || usingFallback) return;
@@ -1776,26 +1777,13 @@
       };
 
       try {
-        Promise.resolve(window.show_12401858())
+        adController.show()
           .then(() => {
             if (usingFallback) return;
             clearTimeout(guardTimer);
             finishSuccess();
           })
-          .catch(() => {
-            if (settled || usingFallback) return;
-            try {
-              Promise.resolve(window.show_12401858('pop'))
-                .then(() => {
-                  if (usingFallback) return;
-                  clearTimeout(guardTimer);
-                  finishSuccess();
-                })
-                .catch(handleSdkFail);
-            } catch (_) {
-              handleSdkFail();
-            }
-          });
+          .catch(handleSdkFail);
       } catch (_) {
         handleSdkFail();
       }
@@ -2536,9 +2524,10 @@
       };
 
       fallbackTimer = window.setTimeout(finishOnce, 5000);
-      if (typeof window.show_12401858 === 'function') {
+      const adController = window.Adsgram ? window.Adsgram.init({ blockId: "63871" }) : null;
+      if (adController) {
         try {
-          Promise.resolve(window.show_12401858())
+          adController.show()
             .then(finishOnce)
             .catch(finishOnce);
           return;
